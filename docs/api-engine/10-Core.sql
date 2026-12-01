@@ -79,18 +79,6 @@ VALUES
     NULL,
     '[{"status_code":"200","name":{"ru":"Успешный ответ"},"description":{"ru":"Текущий пользователь guard api. Скрытые поля модели исключены."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"id":{"type":"integer"},"name":{},"email":{},"email_verified_at":{},"created_at":{},"updated_at":{}}}},{"status_code":"401","name":{"ru":"Нужна авторизация"},"description":{"ru":"Указанный guard не смог авторизовать запрос."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}},"example":{"message":"Unauthenticated."}},{"status_code":"429","name":{"ru":"Превышен лимит"},"description":{"ru":"Превышен лимит запросов. Время ожидания смотрите в Retry-After."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}}},{"status_code":"500","name":{"ru":"Ошибка сервера"},"description":{"ru":"Если токен передан, а у таблицы users отсутствует колонка api_token, драйвер БД вернёт ошибку."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}}}]',
     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
-),
-(
-    @engine_id, @module, 3, 40, 'core-get',
-    '{"ru":"Стартовая страница"}',
-    '[{"type":"text","content":{"ru":"Предварительный вход не требуется."}}]',
-    'GET', '/', NULL,
-    NULL,
-    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Для получения ошибок в JSON."},"example":"application/json"}]',
-    '[]',
-    NULL,
-    '[{"status_code":"200","name":{"ru":"Успешный ответ"},"description":{"ru":"Стартовая HTML-страница Laravel."},"type":"string","content_type":"text/html","schema":{"type":"string"}}]',
-    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 )
 ON DUPLICATE KEY UPDATE
     parent_id = VALUES(parent_id),
@@ -107,6 +95,10 @@ ON DUPLICATE KEY UPDATE
     request_example = VALUES(request_example),
     responses = VALUES(responses),
     updated_at = VALUES(updated_at);
+
+-- Удаляем карточку GET /, созданную предыдущими версиями импорта.
+DELETE FROM api_documentation_sections
+WHERE api_documentation_id = @engine_id AND parent_id = @module AND slug = 'core-get';
 
 COMMIT;
 SET SESSION sql_mode = @engine_saved_mode;
