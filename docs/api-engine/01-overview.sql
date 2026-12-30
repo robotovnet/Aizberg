@@ -78,22 +78,28 @@ ON DUPLICATE KEY UPDATE
     responses = VALUES(responses),
     updated_at = VALUES(updated_at);
 
--- Ссылки на разделы руководства добавляем, только когда все пять разделов уже созданы.
--- При первом импорте их создадут файлы 02–05, а ссылки добавит 99-navigation.sql;
--- при повторном импорте только этого файла ссылки сохраняются сразу.
-SET @engine_guides = (SELECT COUNT(*) FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug IN ('installation', 'http', 'modules', 'developers', 'operations'));
+-- Ссылки на уже созданные разделы руководства в порядке меню.
+SELECT JSON_ARRAYAGG(
+    JSON_OBJECT(
+        'type', 'section_link',
+        'section_id', id,
+        'label', JSON_OBJECT('ru', CASE slug
+            WHEN 'installation' THEN 'Развернуть сервер'
+            WHEN 'http' THEN 'Подключиться к API'
+            WHEN 'modules' THEN 'Выбрать модуль'
+            WHEN 'developers' THEN 'Разработать расширение'
+            ELSE JSON_VALUE(title, '$.ru')
+        END)
+    ) ORDER BY position, id
+) INTO @engine_guides
+FROM api_documentation_sections
+WHERE api_documentation_id = @engine_id AND parent_id IS NULL AND level = 1
+  AND slug IN ('installation', 'http', 'modules', 'developers', 'operations', 'import-engine');
+
 UPDATE api_documentation_sections
-SET description_blocks = JSON_MERGE_PRESERVE(
-    @overview_blocks,
-    JSON_ARRAY(
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'installation') AS UNSIGNED),'label',JSON_OBJECT('ru','Развернуть сервер')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'http') AS UNSIGNED),'label',JSON_OBJECT('ru','Подключиться к API')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'modules') AS UNSIGNED),'label',JSON_OBJECT('ru','Выбрать модуль')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'developers') AS UNSIGNED),'label',JSON_OBJECT('ru','Разработать расширение')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'operations') AS UNSIGNED),'label',JSON_OBJECT('ru','Обслуживание системы'))
-    )
-), updated_at = CURRENT_TIMESTAMP
-WHERE api_documentation_id = @engine_id AND slug = 'overview' AND @engine_guides = 5;
+SET description_blocks = JSON_MERGE_PRESERVE(@overview_blocks, @engine_guides),
+    updated_at = CURRENT_TIMESTAMP
+WHERE api_documentation_id = @engine_id AND slug = 'overview' AND @engine_guides IS NOT NULL;
 
 COMMIT;
 SET SESSION sql_mode = @engine_saved_mode;

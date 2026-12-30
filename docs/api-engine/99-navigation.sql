@@ -48,34 +48,49 @@ SET @overview_blocks = REPLACE(@overview_blocks, '{module-imageuploader}', IFNUL
 SET @overview_blocks = REPLACE(@overview_blocks, '{module-apidocumentation}', IFNULL((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'module-apidocumentation'), '{module-apidocumentation}'));
 SET @overview_blocks = REGEXP_REPLACE(@overview_blocks, '\[([^\]]+)\]\(section:\{[^}]+\}\)', '\1');
 
-UPDATE api_documentation_sections
-SET description_blocks = JSON_MERGE_PRESERVE(
-    @overview_blocks,
-    JSON_ARRAY(
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'installation') AS UNSIGNED),'label',JSON_OBJECT('ru','Развернуть сервер')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'http') AS UNSIGNED),'label',JSON_OBJECT('ru','Подключиться к API')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'modules') AS UNSIGNED),'label',JSON_OBJECT('ru','Выбрать модуль')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'developers') AS UNSIGNED),'label',JSON_OBJECT('ru','Разработать расширение')),
-        JSON_OBJECT('type','section_link','section_id',CAST((SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'operations') AS UNSIGNED),'label',JSON_OBJECT('ru','Обслуживание системы'))
-    )
-), updated_at = CURRENT_TIMESTAMP
-WHERE api_documentation_id = @engine_id AND slug = 'overview';
+-- Ссылки на уже созданные разделы руководства в порядке меню.
+SELECT JSON_ARRAYAGG(
+    JSON_OBJECT(
+        'type', 'section_link',
+        'section_id', id,
+        'label', JSON_OBJECT('ru', CASE slug
+            WHEN 'installation' THEN 'Развернуть сервер'
+            WHEN 'http' THEN 'Подключиться к API'
+            WHEN 'modules' THEN 'Выбрать модуль'
+            WHEN 'developers' THEN 'Разработать расширение'
+            ELSE JSON_VALUE(title, '$.ru')
+        END)
+    ) ORDER BY position, id
+) INTO @engine_guides
+FROM api_documentation_sections
+WHERE api_documentation_id = @engine_id AND parent_id IS NULL AND level = 1
+  AND slug IN ('installation', 'http', 'modules', 'developers', 'operations', 'import-engine');
 
--- Собираем список из дочерних разделов после импорта модулей.
--- Блок text поддерживает ссылки Markdown вида [название](section:id).
+UPDATE api_documentation_sections
+SET description_blocks = JSON_MERGE_PRESERVE(@overview_blocks, @engine_guides),
+    updated_at = CURRENT_TIMESTAMP
+WHERE api_documentation_id = @engine_id AND slug = 'overview' AND @engine_guides IS NOT NULL;
+
+-- Каждый модуль получает собственную ссылку и краткое описание из своего раздела.
 SET @module_index_id = (SELECT id FROM api_documentation_sections WHERE api_documentation_id = @engine_id AND slug = 'modules');
 SET STATEMENT group_concat_max_len = 1048576 FOR
-SELECT GROUP_CONCAT(
-    CONCAT('- [', JSON_VALUE(title, '$.ru'), '](section:', id, ') — ',
-           JSON_VALUE(description_blocks, '$[0].content.ru'), CHAR(10))
-    ORDER BY position, id SEPARATOR ''
-) INTO @module_list
+SELECT CONCAT('[', GROUP_CONCAT(
+    CONCAT(
+        JSON_OBJECT('type', 'section_link', 'section_id', id, 'label', JSON_EXTRACT(title, '$')),
+        CASE WHEN JSON_VALUE(description_blocks, '$[0].type') = 'text'
+             THEN CONCAT(',', JSON_EXTRACT(description_blocks, '$[0]'))
+             ELSE '' END
+    ) ORDER BY position, id SEPARATOR ','
+), ']') INTO @module_list
 FROM api_documentation_sections
 WHERE api_documentation_id = @engine_id AND parent_id = @module_index_id AND level = 2;
 
+-- При повторной сборке оставляем вступление из 06-modules.sql и заменяем весь старый список.
 UPDATE api_documentation_sections
-SET description_blocks = JSON_SET(description_blocks, '$[1]',
-        JSON_OBJECT('type', 'text', 'content', JSON_OBJECT('ru', TRIM(TRAILING CHAR(10) FROM @module_list)))),
+SET description_blocks = JSON_MERGE_PRESERVE(
+        JSON_ARRAY(JSON_EXTRACT(description_blocks, '$[0]')),
+        @module_list
+    ),
     updated_at = CURRENT_TIMESTAMP
 WHERE id = @module_index_id AND @module_list IS NOT NULL;
 
