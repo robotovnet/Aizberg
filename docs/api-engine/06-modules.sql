@@ -12,7 +12,7 @@ VALUES
 (
     @engine_id, NULL, 1, 40, 'modules',
     '{"ru":"Справочник модулей и методов"}',
-    '[{"type":"text","content":{"ru":"Выберите модуль, чтобы открыть его методы. В разделе «Общие маршруты» собраны методы ядра и каптчи. В примерах замените идентификаторы значениями из своей базы. Размеры файлов в правилах Laravel указаны в КиБ.\n\n[Спецификация OpenAPI 3.2.1 (openapi.yaml)](https://raw.githubusercontent.com/robotovnet/Aizberg/refs/heads/main/app/src/public/open_api/openapi.yaml) содержит все маршруты ядра и модулей."}}]',
+    '[{"type":"text","content":{"ru":"Откройте модуль и выберите нужное действие. Для проверки примеров cURL сначала задайте API_BASE и подготовьте сессию в разделе подключения к API. Значения ID, контакты и имена файлов в примерах замените своими. Для запросов с телом звёздочкой отмечены обязательные поля. Ограничения размеров файлов указаны в КиБ.\n\n[Скачать спецификацию OpenAPI 3.2.1](https://raw.githubusercontent.com/robotovnet/Aizberg/refs/heads/main/app/src/public/open_api/openapi.yaml)"}}]',
     NULL, NULL, NULL,
     NULL,
     NULL,

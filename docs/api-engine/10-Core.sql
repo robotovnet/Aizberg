@@ -14,7 +14,7 @@ VALUES
 (
     @engine_id, @modules, 2, 100, 'module-core',
     '{"ru":"Общие маршруты"}',
-    '[{"type":"text","content":{"ru":"Общие маршруты приложения: текущий пользователь стандартного API и получение каптчи для форм."}}]',
+    '[{"type":"text","content":{"ru":"Стартовая страница, каптча для форм и проверка токена пользователя."}},{"type":"card","content":{"ru":"Для формы обратной связи откройте /captcha/image и сохраните cookie. Для проверки клиентской сессии используйте /clients/profile, для сотрудника — /staff/alive."},"variant":"accent","title":{"ru":"Как использовать"}}]',
     NULL, NULL, NULL,
     NULL,
     NULL,
@@ -47,11 +47,11 @@ VALUES
 (
     @engine_id, @module, 3, 10, 'core-get-captcha-image',
     '{"ru":"Получить изображение каптчи"}',
-    '[{"type":"text","content":{"ru":"Возвращает PNG и сохраняет ожидаемый код в cookie-сессии. Используйте cookie из ответа при отправке `/clients/registration` или `/clients/password-recovery/by-email/first-step`. Для обновления запрашивайте этот URL повторно; код одноразовый."}},{"type":"text","content":{"ru":"Предварительный вход не требуется."}},{"type":"code","content":{"ru":"GET /captcha/image HTTP/1.1"},"language":"http"}]',
+    '[{"type":"text","content":{"ru":"Сохраните PNG и cookie. Введите код с картинки при отправке формы в этой же сессии. После обновления картинки используйте новый код."}},{"type":"text","content":{"ru":"Вход не требуется."}},{"type":"code","content":{"ru":"curl -sS -G \\\n  -b \"$JAR\" -c \"$JAR\" \\\n  -H ''Accept: application/json'' \\\n  --data-urlencode ''_=1727514000000'' \\\n  -o captcha.png \\\n  \"$API_BASE/captcha/image\""},"language":"bash"}]',
     'GET', '/captcha/image', NULL,
     NULL,
-    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Для получения ошибок в JSON."},"example":"application/json"}]',
-    '[{"name":"_","required":false,"type":"string","description":{"ru":"Параметр для обхода кэша"},"location":"query","example":"1727514000000"}]',
+    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Запрашивает ошибки в формате JSON. Файлы и HTML сохраняют свой формат."},"example":"application/json"}]',
+    '[{"name":"_","required":false,"type":"string","description":{"ru":"Метка времени для обновления картинки без использования кэша браузера."},"location":"query","example":"1727514000000"}]',
     NULL,
     '[{"status_code":"200","name":{"ru":"Успешный ответ"},"description":{"ru":"PNG с одноразовым кодом каптчи."},"type":"string","content_type":"image/png","schema":{"type":"string","format":"binary"}}]',
     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
@@ -59,10 +59,10 @@ VALUES
 (
     @engine_id, @module, 3, 20, 'core-get-captcha-image-tag',
     '{"ru":"Получить HTML-фрагмент каптчи"}',
-    '[{"type":"text","content":{"ru":"HTML-фрагмент для встраивания изображения каптчи на страницу. Браузер загружает изображение с cookie той же сессии."}},{"type":"text","content":{"ru":"Предварительный вход не требуется."}}]',
+    '[{"type":"text","content":{"ru":"Возвращает HTML для вставки каптчи. Код появится в сессии после загрузки картинки браузером."}},{"type":"text","content":{"ru":"Вход не требуется."}},{"type":"code","content":{"ru":"curl -sS \\\n  -b \"$JAR\" -c \"$JAR\" \\\n  -H ''Accept: application/json'' \\\n  \"$API_BASE/captcha/image_tag\""},"language":"bash"}]',
     'GET', '/captcha/image_tag', NULL,
     NULL,
-    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Для получения ошибок в JSON."},"example":"application/json"}]',
+    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Запрашивает ошибки в формате JSON. Файлы и HTML сохраняют свой формат."},"example":"application/json"}]',
     '[]',
     NULL,
     '[{"status_code":"200","name":{"ru":"Успешный ответ"},"description":{"ru":"HTML-представление."},"type":"string","content_type":"text/html","schema":{"type":"string"}}]',
@@ -71,13 +71,25 @@ VALUES
 (
     @engine_id, @module, 3, 30, 'core-get-api-user',
     '{"ru":"Получить пользователя по API-токену"}',
-    '[{"type":"text","content":{"ru":"Возвращает сериализованную модель пользователя из провайдера users. В штатной миграции users нет колонки api_token: перед использованием этого token guard настройте хранение токенов на своём экземпляре."}},{"type":"text","content":{"ru":"Токен пользователя (auth:api)."}}]',
+    '[{"type":"text","content":{"ru":"Возвращает профиль пользователя из таблицы users по токену auth:api. Сессии клиентов и сотрудников работают отдельно."}},{"type":"important","content":{"ru":"В стандартной миграции users нет поля api_token. Настройте хранение токенов до использования этого метода. Для обычного входа выберите /clients/login-by-email или /staff/login-by-email."}},{"type":"code","content":{"ru":"curl -sS \\\n  -H ''Accept: application/json'' \\\n  -H \"Authorization: Bearer $API_TOKEN\" \\\n  \"$API_BASE/api/user\""},"language":"bash"}]',
     'GET', '/api/user', NULL,
     NULL,
-    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Для получения ошибок в JSON."},"example":"application/json"},{"name":"Authorization","required":true,"type":"string","description":{"ru":"Токен провайдера users."},"example":"Bearer <api_token>"}]',
+    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Запрашивает ошибки в формате JSON. Файлы и HTML сохраняют свой формат."},"example":"application/json"},{"name":"Authorization","required":true,"type":"string","description":{"ru":"Токен пользователя из users. Подставьте значение после Bearer."},"example":"Bearer <api_token>"}]',
     '[]',
     NULL,
-    '[{"status_code":"200","name":{"ru":"Успешный ответ"},"description":{"ru":"Текущий пользователь guard api. Скрытые поля модели исключены."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"id":{"type":"integer"},"name":{},"email":{},"email_verified_at":{},"created_at":{},"updated_at":{}}}},{"status_code":"401","name":{"ru":"Нужна авторизация"},"description":{"ru":"Указанный guard не смог авторизовать запрос."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}},"example":{"message":"Unauthenticated."}},{"status_code":"429","name":{"ru":"Превышен лимит"},"description":{"ru":"Превышен лимит запросов. Время ожидания смотрите в Retry-After."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}}},{"status_code":"500","name":{"ru":"Ошибка сервера"},"description":{"ru":"Если токен передан, а у таблицы users отсутствует колонка api_token, драйвер БД вернёт ошибку."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}}}]',
+    '[{"status_code":"200","name":{"ru":"Успешный ответ"},"description":{"ru":"Профиль пользователя без скрытых полей модели. В примере показана часть полей."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"id":{"type":"integer"},"name":{},"email":{},"email_verified_at":{},"created_at":{},"updated_at":{}}},"example":{"id":1,"name":"Анна","email":"user@example.test"}},{"status_code":"401","name":{"ru":"Нужна авторизация"},"description":{"ru":"Проверьте токен в заголовке Authorization."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}},"example":{"message":"Unauthenticated."}},{"status_code":"429","name":{"ru":"Превышен лимит"},"description":{"ru":"Превышен лимит запросов. Время ожидания смотрите в Retry-After."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}}},{"status_code":"500","name":{"ru":"Ошибка сервера"},"description":{"ru":"Если токен передан, а у таблицы users отсутствует колонка api_token, драйвер БД вернёт ошибку."},"type":"object","content_type":"application/json","schema":{"type":"object","properties":{"message":{"type":"string"}}}}]',
+    CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+),
+(
+    @engine_id, @module, 3, 40, 'core-get-home',
+    '{"ru":"Открыть стартовую страницу"}',
+    '[{"type":"text","content":{"ru":"Открывает главную страницу приложения в браузере. Вход и параметры не требуются. Используйте её для проверки адреса сервера. Для проверки доступа к данным выполните GET /countries/all с заголовком AJAX."}},{"type":"code","content":{"ru":"curl -sS -H ''Accept: text/html'' \"$API_BASE/\""},"language":"bash"},{"type":"text","content":{"ru":"[Маршрут в исходном коде](https://github.com/robotovnet/Aizberg/blob/main/app/src/routes/web.php)"}}]',
+    'GET', '/', NULL,
+    NULL,
+    '[{"name":"Accept","required":false,"type":"string","description":{"ru":"Запросить HTML-страницу."},"example":"text/html"}]',
+    '[]',
+    NULL,
+    '[{"status_code":"200","name":{"ru":"Стартовая страница"},"description":{"ru":"HTML-страница с заголовком Aizberg."},"type":"string","content_type":"text/html","schema":{"type":"string"}}]',
     CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 )
 ON DUPLICATE KEY UPDATE
